@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netflix Style App</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+body {
+    font-family: 'Poppins', sans-serif;
+    background: #000;
+    color: #fff;
+    margin: 0;
+}
+header {
+    background: #111;
+    padding: 1.5rem 3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.8);
+}
+.logo {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #e50914;
+    letter-spacing: 2px;
+}
+#userBar { font-size: 0.95rem; color: #ccc; }
+#userBar a { color: #fff; margin-left: 15px; text-decoration: none; background: #e50914; padding: 6px 14px; border-radius: 6px; }
+main {
+    margin: 2rem auto;
+    width: 92%;
+    max-width: 1600px;
+}
+#searchInput {
+    padding: 0.9rem 1.2rem;
+    font-size: 1.2rem;
+    font-family: inherit;
+    border-radius: 30px;
+    border: none;
+    width: 350px;
+    max-width: 100%;
+    box-sizing: border-box;
+    background: #1b1b1b;
+    color: #fff;
+    outline: none;
+    margin-bottom: 1.5rem;
+}
+#searchInput:focus-visible { outline: 2px solid #e50914; }
+#searchInput::placeholder { color: #bbb; }
+
+#genreFilters { margin-bottom: 2rem; display: flex; flex-wrap: wrap; gap: 10px; }
+.genre-btn {
+    background: #333;
+    color: #fff;
+    border: none;
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.genre-btn.active, .genre-btn:hover { background: #e50914; }
+.genre-btn:focus-visible { outline: 2px solid #fff; }
+
+.category { margin-bottom: 2rem; }
+.category h2 { margin-left: 10px; font-size: 1.6rem; margin-bottom: 0.5rem; }
+
+.movie-row {
+    display: flex;
+    overflow-x: auto;
+    gap: 15px;
+    padding: 15px 10px 20px;
+}
+.movie-row::-webkit-scrollbar { height: 8px; }
+.movie-row::-webkit-scrollbar-thumb { background: #e50914; border-radius: 10px; }
+
+.movie-card {
+    min-width: 320px;
+    max-width: 320px;
+    flex: 0 0 auto;
+    background: #111;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform .35s ease, box-shadow .35s ease;
+    cursor: pointer;
+    position: relative;
+}
+.movie-card:hover, .movie-card:focus-visible {
+    transform: scale(1.08);
+    z-index: 10;
+    box-shadow: 0 20px 40px rgba(255,0,0,0.4);
+    outline: none;
+}
+.movie-card img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-bottom: 2px solid #333;
+    display: block;
+}
+.movie-card-info { padding: 10px 12px; }
+.movie-card h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.movie-desc { margin: 6px 0 0; font-size: 0.9rem; color: #bbb; line-height: 1.3; }
+
+#noResults { text-align: center; color: #bbb; font-size: 1.1rem; margin: 3rem 0; }
+
+#movieModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.95);
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+}
+#movieModal.open { display: flex; }
+.modal-content {
+    background: #111;
+    padding: 20px;
+    width: 90%;
+    max-width: 700px;
+    border-radius: 12px;
+    text-align: center;
+    animation: fadeIn .3s ease;
+}
+.modal-content iframe { width: 100%; height: 400px; border: 0; border-radius: 10px; margin-bottom: 15px; }
+#closeModal {
+    margin-top: 15px;
+    padding: 0.7rem 1.4rem;
+    background: #e50914;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: inherit;
+    cursor: pointer;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.9); }
+    to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .modal-content { animation: none; }
+    .movie-card { transition: none; }
+}
+@media (max-width: 768px) {
+    header { padding: 1rem 1.2rem; }
+    .logo { font-size: 1.4rem; }
+    .movie-card { min-width: 220px; max-width: 220px; }
+    .movie-card img { height: 160px; }
+    .modal-content iframe { height: 250px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div class="logo">NETFLIX APP</div>
+    <div id="userBar">Hello, <strong>{{USERNAME}}</strong> <a href="app.php?logout=1">Logout</a></div>
+</header>
+
+<main>
+    <input type="text" id="searchInput" placeholder="Search movies..." aria-label="Search movies">
+    <div id="genreFilters"></div>
+
+    <section id="continueWatching" class="category" hidden>
+        <h2>Continue Watching</h2>
+        <div class="movie-row"></div>
+    </section>
+
+    <div id="categories"></div>
+    <p id="noResults" hidden>No movies found. Try a different search.</p>
+</main>
+
+<div id="movieModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-content">
+        <iframe id="modalTrailer" src="" allow="autoplay; encrypted-media" allowfullscreen title="Movie trailer"></iframe>
+        <h2 id="modalTitle"></h2>
+        <p id="modalDesc"></p>
+        <button id="closeModal">Close</button>
+    </div>
+</div>
+
+<script>
+const moviesDB = [
+    {title:"The Shawshank Redemption", desc:"A wrongfully convicted man forms a life-changing friendship behind bars.", poster:"https://m.media-amazon.com/images/I/51NiGlapXlL._AC_.jpg", category:"Trending Now", trailer:"https://www.youtube.com/embed/6hB3S9bIaco"},
+    {title:"The Dark Knight", desc:"Batman faces the Joker, a chaotic mastermind threatening Gotham.", poster:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS3ekE6Hhz9gvIbiFSUPxt-FyAh4zXTXX0bjQ&s", category:"Trending Now", trailer:"https://www.youtube.com/embed/EXeTwQWrcwY"},
+    {title:"Inception", desc:"A thief enters dreams to steal secrets and plant ideas.", poster:"https://m.media-amazon.com/images/M/MV5BMjAxMzY3NjcxNF5BMl5BanBnXkFtZTcwNTI5OTM0Mw@@._V1_FMjpg_UX1000_.jpg", category:"Trending Now", trailer:"https://www.youtube.com/embed/YoHD9XEInc0"},
+    {title:"Forrest Gump", desc:"A simple man lives an extraordinary life by chance and kindness.", poster:"https://upload.wikimedia.org/wikipedia/en/6/67/Forrest_Gump_poster.jpg", category:"Top Picks", trailer:"https://www.youtube.com/embed/bLvqoHBptjg"},
+    {title:"Fight Club", desc:"An office worker meets a soap maker and forms a violent club.", poster:"https://m.media-amazon.com/images/I/51v5ZpFyaFL._AC_.jpg", category:"Top Picks", trailer:"https://www.youtube.com/embed/SUXWAEX2jlg"},
+    {title:"The Matrix", desc:"A hacker discovers reality is a simulated world controlled by machines.", poster:"https://m.media-amazon.com/images/I/51EG732BV3L._AC_.jpg", category:"Top Picks", trailer:"https://www.youtube.com/embed/vKQi3bBA1y8"},
+    {title:"The Avengers", desc:"Earth's mightiest heroes unite to stop an alien invasion.", poster:"https://upload.wikimedia.org/wikipedia/en/8/8a/The_Avengers_%282012_film%29_poster.jpg", category:"Action", trailer:"https://www.youtube.com/embed/eOrNdBpGMv8"},
+    {title:"Spider-Man: No Way Home", desc:"Spider-Man faces multiverse villains when a spell goes wrong.", poster:"https://resizing.flixster.com/8PNiwC2bpe9OecfYZSOVkvYC5vk=/ems.cHJkLWVtcy1hc3NldHMvbW92aWVzL2U5NGM0Y2Q1LTAyYTItNGFjNC1hNWZhLWMzYjJjOTdjMTFhOS5qcGc=", category:"Action", trailer:"https://www.youtube.com/embed/JfVOs4VSpmA"},
+    {title:"Gladiator", desc:"A betrayed Roman general fights for revenge in the arena.", poster:"https://m.media-amazon.com/images/I/61OUGpUfAyL._AC_SL1200_.jpg", category:"Action", trailer:"https://www.youtube.com/embed/owK1qxDselE"},
+    {title:"Jurassic Park", desc:"Dinosaurs are cloned and chaos erupts at a theme park.", poster:"https://upload.wikimedia.org/wikipedia/en/e/e7/Jurassic_Park_poster.jpg", category:"Action", trailer:"https://www.youtube.com/embed/QWBKEmWWL38"},
+    {title:"La La Land", desc:"A jazz musician and an actress fall in love while chasing dreams.", poster:"https://upload.wikimedia.org/wikipedia/en/a/ab/La_La_Land_%28film%29.png", category:"Drama", trailer:"https://www.youtube.com/embed/0pdqf4P9MB8"},
+    {title:"Whiplash", desc:"A drummer pushes himself to the limit under a ruthless teacher.", poster:"https://m.media-amazon.com/images/I/914trm0WbIL._AC_UF894,1000_QL80_.jpg", category:"Drama", trailer:"https://www.youtube.com/embed/7d_jQycdQGo"},
+    {title:"Oppenheimer", desc:"The story of the man who built the atomic bomb.", poster:"https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg", category:"Drama", trailer:"https://www.youtube.com/embed/oHg5SJYRHA0"},
+    {title:"Pulp Fiction", desc:"Intertwined crime stories full of dark humor and chaos.", poster:"https://a.ltrbxd.com/resized/film-poster/5/1/4/4/4/51444-pulp-fiction-0-230-0-345-crop.jpg?v=dee19a8077g", category:"Thriller", trailer:"https://www.youtube.com/embed/s7EdQ4FqbhY"},
+    {title:"Shutter Island", desc:"A U.S. Marshal investigates a disappearance on a strange island.", poster:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQeKd6NfqFfl1ZylFM1od3wP1PVC6Msm5gxWg&s", category:"Thriller", trailer:"https://www.youtube.com/embed/5iaYLCiq5RM"}
+];
+
+const genres = ["All", "Trending Now", "Top Picks", "Action", "Drama", "Thriller"];
+const state = { genre: "All", query: "" };
+const STORAGE_KEY = "watchedMovies";
+const FALLBACK = "data:image/svg+xml," + encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect width='100%' height='100%' fill='#222'/>" +
+    "<text x='50%' y='50%' fill='#777' font-family='sans-serif' font-size='18' text-anchor='middle'>No poster</text></svg>"
+);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* Posters that fail to load get a placeholder instead of a broken icon */
+document.addEventListener("error", e => {
+    if (e.target.tagName === "IMG" && e.target.src !== FALLBACK) e.target.src = FALLBACK;
+}, true);
+
+/* ---------- watched list (localStorage) ---------- */
+function getWatched() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+}
+function saveWatched(title) {
+    try {
+        const list = getWatched().filter(t => t !== title);
+        list.unshift(title);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 8)));
+    } catch { /* storage unavailable: ignore */ }
+}
+
+/* ---------- rendering ---------- */
+function createCard(movie, showDesc) {
+    const card = document.createElement("div");
+    card.className = "movie-card";
+    card.tabIndex = 0;
+    card.innerHTML =
+        `<img src="${esc(movie.poster)}" alt="Poster of ${esc(movie.title)}" loading="lazy">` +
+        `<div class="movie-card-info"><h3>${esc(movie.title)}</h3>` +
+        (showDesc ? `<p class="movie-desc">${esc(movie.desc)}</p>` : "") + `</div>`;
+    card.addEventListener("click", () => openModal(movie));
+    card.addEventListener("keydown", e => { if (e.key === "Enter") openModal(movie); });
+    return card;
+}
+
+function renderContinue() {
+    const section = $("continueWatching");
+    const row = section.querySelector(".movie-row");
+    row.innerHTML = "";
+    const movies = getWatched().map(t => moviesDB.find(m => m.title === t)).filter(Boolean);
+    const visible = movies.length > 0 && state.genre === "All" && state.query === "";
+    section.hidden = !visible;
+    if (visible) movies.forEach(m => row.append(createCard(m, false)));
+}
+
+function render() {
+    const q = state.query.toLowerCase();
+    const root = $("categories");
+    root.innerHTML = "";
+    let found = 0;
+
+    genres.slice(1).forEach(cat => {
+        if (state.genre !== "All" && state.genre !== cat) return;
+        const list = moviesDB.filter(m => m.category === cat && m.title.toLowerCase().includes(q));
+        if (!list.length) return;           // no movies => no category title either
+        found += list.length;
+
+        const section = document.createElement("section");
+        section.className = "category";
+        section.innerHTML = `<h2>${esc(cat)}</h2><div class="movie-row"></div>`;
+        const row = section.querySelector(".movie-row");
+        list.forEach(m => row.append(createCard(m, true)));
+        root.append(section);
+    });
+
+    $("noResults").hidden = found > 0;
+    renderContinue();
+}
+
+/* ---------- genre buttons + search ---------- */
+genres.forEach(g => {
+    const btn = document.createElement("button");
+    btn.className = "genre-btn" + (g === "All" ? " active" : "");
+    btn.textContent = g;
+    btn.addEventListener("click", () => {
+        state.genre = g;
+        document.querySelectorAll(".genre-btn").forEach(b => b.classList.toggle("active", b === btn));
+        render();
+    });
+    $("genreFilters").append(btn);
+});
+
+$("searchInput").addEventListener("input", e => {
+    state.query = e.target.value.trim();
+    render();
+});
+
+/* ---------- modal ---------- */
+function openModal(movie) {
+    $("modalTrailer").src = movie.trailer + "?autoplay=1";
+    $("modalTitle").textContent = movie.title;
+    $("modalDesc").textContent = movie.desc;
+    $("movieModal").classList.add("open");
+    saveWatched(movie.title);
+    renderContinue();
+    $("closeModal").focus();
+}
+function closeModal() {
+    $("modalTrailer").src = "";             // stops the video
+    $("movieModal").classList.remove("open");
+}
+$("closeModal").addEventListener("click", closeModal);
+$("movieModal").addEventListener("click", e => { if (e.target === $("movieModal")) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+/* ---------- user bar (hidden when the file is opened without PHP) ---------- */
+if ($("userBar").textContent.includes("{{")) $("userBar").hidden = true;
+
+render();
+</script>
+</body>
+</html>
